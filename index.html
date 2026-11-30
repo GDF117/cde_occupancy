@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Events, not trends, drive the peaks</title>
+<style>
+/* ── BASE ─────────────────────────────────────────────── */
+:root {
+  --ink: #0C0C0C;
+  --muted: #5F6B73;
+  --grey: #758D99;
+  --grid: #D9DEE2;
+  --band: #E6EBEE;
+  --band-hot: #CBD5DB;
+  --tag: #E3120B;
+  --font: "Helvetica Neue", Helvetica, Arial, "Segoe UI", Roboto, sans-serif;
+}
+html, body { margin: 0; height: 100%; background: #fff; }
+body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+/* ── LAYOUT ───────────────────────────────────────────── */
+.chart {
+  box-sizing: border-box; position: relative;
+  max-width: 1040px; height: 100%; max-height: 760px; margin: 0 auto;
+  padding: 0 16px 10px; display: flex; flex-direction: column;
+}
+.tag { width: 44px; height: 9px; background: var(--tag); margin-bottom: 10px; }
+h1 { font-size: 21px; line-height: 1.2; font-weight: 700; margin: 0 0 4px; letter-spacing: -0.01em; }
+.sub { font-size: 15px; line-height: 1.35; margin: 0 0 8px; color: var(--ink); }
+.key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; margin-bottom: 2px; }
+.key button {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 0; border-bottom: 1px solid transparent;
+}
+.key button:focus-visible { border-bottom-color: var(--ink); }
+.key i { width: 16px; height: 3px; display: inline-block; }
+.plot { flex: 1 1 auto; min-height: 280px; position: relative; }
+.plot svg { display: block; position: absolute; inset: 0; overflow: visible; }
+footer { display: flex; justify-content: space-between; gap: 12px; font-size: 11.5px; color: var(--muted); padding-top: 6px; }
+.event-key { font-size: 12px; color: var(--ink); line-height: 1.5; margin-top: 4px; display: none; }
+.event-key.on { display: block; }
+.event-key button { all: unset; cursor: pointer; margin-right: 10px; white-space: nowrap; }
+.event-key b { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 10px; margin-right: 3px; }
+
+/* ── SVG ELEMENTS ─────────────────────────────────────── */
+.grid line { stroke: var(--grid); stroke-width: 1; }
+.grid text, .xaxis text { font-size: 12px; fill: var(--ink); }
+.baseline { stroke: var(--ink); stroke-width: 1.2; }
+.xaxis line { stroke: var(--ink); stroke-width: 1; }
+.threshold line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+text.threshold { font-size: 11.5px; fill: var(--muted); paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.series path { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; transition: opacity .15s; }
+.dimmed .series path:not(.hot) { opacity: .15; }
+.band { fill: var(--band); transition: fill .15s; }
+.band.hot { fill: var(--band-hot); }
+.period { fill: rgba(117, 141, 153, .13); opacity: 0; transition: opacity .15s; }
+.period.hot { opacity: 1; }
+.vline { stroke: var(--grey); stroke-width: 1; stroke-dasharray: 2 3; }
+.vline.hot { stroke: var(--ink); stroke-dasharray: none; }
+.leader { stroke: var(--grey); stroke-width: 1; }
+.bracket { stroke: var(--grey); stroke-width: 1.2; }
+.marker { cursor: pointer; outline: none; }
+.marker circle { fill: var(--ink); transition: fill .15s; }
+.marker text.num { fill: #fff; font-size: 10.5px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.marker text.lbl { font-size: 12px; fill: var(--ink); dominant-baseline: central; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.marker:hover circle, .marker:focus-visible circle, .marker.hot circle { fill: var(--tag); }
+.hair line { stroke: var(--ink); stroke-width: 1; }
+.hair circle { stroke: #fff; stroke-width: 1.5; }
+
+/* ── TOOLTIP ──────────────────────────────────────────── */
+.tip {
+  position: absolute; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .12s;
+  max-width: 290px; background: #fff; border: 1px solid #C4CDD2; border-top: 3px solid var(--tag);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .12); padding: 9px 11px 10px; font-size: 13px; line-height: 1.4;
+}
+.tip.on { opacity: 1; }
+.tip h2 { font-size: 13.5px; margin: 0 0 2px; line-height: 1.3; }
+.tip .when { color: var(--muted); font-size: 12px; margin-bottom: 5px; }
+.tip p { margin: 0; }
+.tip .row { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.tip .row i { width: 10px; height: 3px; }
+.tip .row span { flex: 1; }
+.tip .row b { font-variant-numeric: tabular-nums; }
+.tip.data { border-top-color: var(--ink); min-width: 150px; }
+.tip.data h2 { margin-bottom: 4px; }
+
+@media (max-width: 520px) {
+  h1 { font-size: 18px; }
+  .sub { font-size: 13.5px; }
+  .chart { padding: 0 10px 8px; }
+}
+</style>
+</head>
+<body>
+<div class="chart" id="chart">
+  <div class="tag"></div>
+  <h1>Events, not trends, drive the peaks</h1>
+  <p class="sub">Ciudad del Este border crossing, average occupancy by country, %</p>
+  <div class="key" id="key"></div>
+  <div class="plot" id="plot" role="img" aria-label="Line chart of average occupancy at the Ciudad del Este border crossing for Argentina, Brazil and Paraguay, January 2022 to May 2026, with six annotated events."></div>
+  <div class="event-key" id="eventKey"></div>
+  <footer><span>Source: Operative Pixels</span><span id="hint">Hover over a numbered marker for details</span></footer>
+  <div class="tip" id="tip" role="tooltip"></div>
+</div>
+
+<script type="text/csv" id="data">
+Row Labels,Average occupancy in ARG,Average occupancy in BRA,Average occupancy in PRY
+08.01.2022,3.5%,19.4%,22.8%
+20.01.2022,6.8%,21.8%,24.5%
+01.02.2022,12.1%,24.3%,24.7%
+13.02.2022,9.1%,22.2%,26.2%
+25.02.2022,10.4%,16.2%,20.1%
+31.07.2022,15.6%,20.2%,22.6%
+12.08.2022,15.7%,22.5%,27.0%
+24.08.2022,8.8%,31.1%,37.3%
+05.09.2022,3.4%,21.3%,29.1%
+17.09.2022,7.5%,17.5%,23.6%
+29.09.2022,20.5%,47.8%,56.8%
+11.10.2022,40.2%,66.4%,80.1%
+23.10.2022,8.0%,24.5%,39.9%
+04.11.2022,3.7%,22.6%,30.7%
+16.11.2022,0.1%,27.2%,33.4%
+28.11.2022,7.3%,23.7%,31.5%
+10.12.2022,5.9%,21.0%,31.9%
+22.12.2022,12.5%,21.7%,20.0%
+03.01.2023,3.5%,33.0%,24.5%
+15.01.2023,8.0%,27.5%,20.9%
+27.01.2023,6.2%,18.8%,16.7%
+08.02.2023,3.1%,17.4%,17.8%
+20.02.2023,7.5%,25.6%,19.9%
+04.03.2023,14.6%,45.1%,41.4%
+16.03.2023,11.4%,38.9%,26.5%
+28.03.2023,5.5%,21.9%,18.6%
+09.04.2023,2.9%,28.5%,25.6%
+21.04.2023,5.3%,19.6%,21.8%
+03.05.2023,15.4%,42.7%,33.7%
+15.05.2023,12.5%,21.9%,16.4%
+27.05.2023,21.2%,25.8%,16.7%
+08.06.2023,16.7%,21.9%,15.4%
+20.06.2023,8.6%,28.1%,19.9%
+02.07.2023,10.5%,23.6%,17.3%
+14.07.2023,15.0%,26.5%,17.7%
+26.07.2023,15.1%,23.7%,18.1%
+07.08.2023,27.0%,21.8%,18.2%
+19.08.2023,11.7%,32.8%,23.9%
+31.08.2023,16.2%,19.3%,16.4%
+12.09.2023,16.4%,22.3%,19.3%
+24.09.2023,5.8%,21.9%,20.2%
+06.10.2023,9.9%,29.6%,21.7%
+18.10.2023,7.5%,21.8%,17.7%
+30.10.2023,10.5%,37.2%,32.3%
+11.11.2023,17.6%,27.7%,22.7%
+23.11.2023,40.6%,58.9%,59.7%
+05.12.2023,16.5%,31.7%,32.5%
+17.12.2023,8.0%,19.7%,18.9%
+29.12.2023,6.6%,25.4%,16.6%
+10.01.2024,2.8%,25.4%,19.4%
+22.01.2024,15.0%,39.8%,32.1%
+03.02.2024,3.8%,21.2%,16.7%
+15.02.2024,7.2%,37.2%,25.6%
+27.02.2024,15.4%,36.8%,30.0%
+10.03.2024,7.1%,27.6%,33.1%
+22.03.2024,12.6%,36.3%,28.6%
+03.04.2024,16.4%,24.8%,13.7%
+15.04.2024,34.6%,37.1%,33.9%
+27.04.2024,7.7%,28.8%,22.6%
+09.05.2024,47.1%,41.8%,26.3%
+21.05.2024,7.5%,37.5%,27.1%
+02.06.2024,7.1%,29.6%,17.5%
+14.06.2024,6.8%,24.4%,22.1%
+26.06.2024,15.1%,33.1%,28.1%
+08.07.2024,15.8%,38.7%,33.8%
+20.07.2024,11.8%,28.2%,22.9%
+01.08.2024,2.2%,29.8%,26.0%
+13.08.2024,4.5%,26.1%,21.0%
+25.08.2024,19.3%,27.7%,21.0%
+06.09.2024,3.9%,24.2%,15.9%
+30.09.2024,8.0%,26.0%,20.7%
+12.10.2024,35.8%,39.1%,30.0%
+24.10.2024,10.6%,23.6%,17.3%
+05.11.2024,12.1%,32.9%,17.9%
+17.11.2024,6.8%,27.3%,15.9%
+29.11.2024,11.7%,41.0%,31.4%
+11.12.2024,4.0%,33.0%,21.6%
+23.12.2024,16.7%,32.1%,14.6%
+04.01.2025,3.3%,26.1%,13.9%
+16.01.2025,7.5%,22.4%,13.5%
+28.01.2025,11.1%,25.3%,12.0%
+09.02.2025,10.0%,28.2%,11.3%
+21.02.2025,4.6%,24.0%,10.3%
+05.03.2025,7.1%,22.8%,14.6%
+17.03.2025,12.7%,24.8%,16.3%
+29.03.2025,19.6%,43.2%,21.9%
+10.04.2025,12.5%,31.1%,14.7%
+22.04.2025,3.3%,31.9%,12.8%
+04.05.2025,8.5%,22.5%,17.0%
+10.05.2025,7.4%,31.3%,13.3%
+16.05.2025,8.8%,25.4%,14.6%
+22.05.2025,0.9%,34.0%,15.3%
+28.05.2025,27.1%,51.3%,35.7%
+03.06.2025,18.0%,45.5%,31.6%
+15.06.2025,21.1%,42.7%,31.6%
+27.06.2025,28.4%,43.1%,34.3%
+09.07.2025,9.7%,25.2%,12.4%
+21.07.2025,4.8%,27.4%,16.1%
+02.08.2025,4.0%,26.2%,14.0%
+14.08.2025,11.1%,21.8%,11.1%
+19.09.2025,12.7%,25.7%,14.4%
+01.10.2025,20.3%,47.1%,38.7%
+13.10.2025,24.9%,48.5%,38.3%
+25.10.2025,5.5%,25.8%,18.2%
+06.11.2025,12.4%,26.4%,18.3%
+18.11.2025,8.7%,56.6%,48.8%
+30.11.2025,3.1%,29.9%,20.3%
+12.12.2025,10.1%,29.9%,31.2%
+24.12.2025,10.8%,46.5%,36.0%
+05.01.2026,10.1%,29.7%,21.8%
+17.01.2026,9.2%,27.1%,18.0%
+29.01.2026,8.6%,27.6%,12.8%
+10.02.2026,13.4%,30.2%,14.4%
+22.02.2026,6.6%,26.7%,17.3%
+06.03.2026,7.9%,33.3%,23.9%
+18.03.2026,11.8%,47.8%,23.3%
+30.03.2026,6.6%,26.5%,18.6%
+11.04.2026,1.3%,26.7%,16.8%
+23.04.2026,2.2%,31.8%,24.0%
+24.04.2026,6.4%,28.8%,23.0%
+05.05.2026,8.7%,37.6%,23.7%
+17.05.2026,16.0%,38.2%,37.8%
+18.05.2026,9.2%,26.3%,24.9%
+29.05.2026,8.8%,29.9%,20.3%
+30.05.2026,36.1%,77.9%,83.8%
+</script>
+
+<script>
+// ── CONFIGURATION ───────────────────────────────────────
+const COUNTRIES = [
+  { id: 'ARG', name: 'Argentina', column: 'Average occupancy in ARG', colour: '#3EBCD2' },
+  { id: 'BRA', name: 'Brazil',    column: 'Average occupancy in BRA', colour: '#006BA2' },
+  { id: 'PRY', name: 'Paraguay',  column: 'Average occupancy in PRY', colour: '#DB444B' },
+];
+
+// lane 0 = long economic periods drawn as brackets; lane 1 = dated events drawn into the plot
+const EVENTS = [
+  {
+    n: 1, lane: 1, label: 'Election protests', start: '2022-10-31', end: null, countries: ['BRA'],
+    title: 'Post-election protests on the road to the Friendship Bridge',
+    when: 'End of October 2022',
+    text: 'Protests following the presidential run-off in Brazil affected Foz do Iguaçu and the road to the Friendship Bridge, causing widespread traffic congestion.',
+  },
+  {
+    n: 2, lane: 0, label: 'Peso devaluation', start: '2023-08-01', end: '2025-01-31', countries: ['ARG'],
+    title: 'Argentine peso devaluation',
+    when: 'August 2023 to January 2025',
+    text: 'The devaluation of the Argentine peso and the adjustment of prices revived exports and drew more tourists from Brazil and Paraguay into Argentina, raising occupancy on the Argentine side.',
+  },
+  {
+    n: 3, lane: 1, label: 'Customs strike', start: '2023-11-01', end: '2024-02-29', countries: ['BRA'],
+    title: 'Customs auditors’ strike',
+    when: 'November 2023 to February 2024',
+    text: 'A strike by Brazilian customs auditors, with reduced staff and exhaustive inspection of every cargo lorry, slowed traffic and left lorries parked at logistics hubs and areas, coinciding with rising occupancy in Brazil.',
+  },
+  {
+    n: 4, lane: 0, label: 'Peso appreciation', start: '2025-01-31', end: '2025-06-30', countries: ['ARG', 'BRA'],
+    title: 'Argentine peso appreciation',
+    when: 'Early 2025 to June 2025',
+    text: 'As the peso strengthened, traffic shifted from Argentina to Brazil: occupancy fell on the Argentine side and rose on the Brazilian side.',
+  },
+  {
+    n: 5, lane: 1, label: 'Detours', start: '2025-06-01', end: '2025-06-30', countries: ['BRA', 'ARG'],
+    title: 'Detours due to customs construction',
+    when: 'June 2025',
+    text: 'Detours caused by construction of the customs building at the Brazilian end of the Tancredo Neves Bridge added to the upward trend in Brazil and contributed to rising occupancy in Argentina.',
+  },
+  {
+    n: 6, lane: 1, label: 'New bridge', start: '2025-12-01', end: '2025-12-31', countries: ['BRA', 'PRY'],
+    title: 'Integration Bridge and customs open',
+    when: 'December 2025',
+    text: 'The opening of the Integration Bridge and its Brazilian and Paraguayan customs facilities kept occupancy rising in Brazil and lifted it slightly in Paraguay.',
+  },
+];
+
+const CHART = {
+  start: '2022-01-01', end: '2026-06-30',
+  yMax: 100, yStep: 20,
+  threshold: 30,          // set to null to hide the reference line
+  gapDays: 60,            // break the line where acquisitions are further apart than this
+};
+
+// ── FUNCTIONS ───────────────────────────────────────────
+const NS = 'http://www.w3.org/2000/svg';
+const DAY = 864e5;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const el = (tag, attrs = {}, parent) => {
+  const node = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (parent) parent.appendChild(node);
+  return node;
+};
+const isoDate = s => new Date(s + 'T00:00:00Z');
+const fmtDate = d => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+
+function parseData(text) {
+  const lines = text.trim().split(/\r?\n/);
+  const header = lines[0].split(',').map(h => h.trim());
+  const idx = COUNTRIES.map(c => header.indexOf(c.column));
+  return lines.slice(1).map(line => {
+    const cells = line.split(',');
+    const [dd, mm, yyyy] = cells[0].trim().split('.');
+    const row = { date: new Date(Date.UTC(+yyyy, +mm - 1, +dd)) };
+    COUNTRIES.forEach((c, i) => { row[c.id] = parseFloat(cells[idx[i]]); });
+    return row;
+  }).filter(r => !isNaN(r.date)).sort((a, b) => a.date - b.date);
+}
+
+function linePath(rows, id, x, y) {
+  let d = '', prev = null;
+  for (const r of rows) {
+    if (isNaN(r[id])) { prev = null; continue; }
+    const cmd = prev && (r.date - prev.date) / DAY <= CHART.gapDays ? 'L' : 'M';
+    d += `${cmd}${x(r.date).toFixed(1)},${y(r[id]).toFixed(1)}`;
+    prev = r;
+  }
+  return d;
+}
+
+function overlaps(a, b) {
+  return a.x1 < b.x2 + 6 && b.x1 < a.x2 + 6;
+}
+
+// ── STATE & DOM ─────────────────────────────────────────
+const DATA = parseData(document.getElementById('data').textContent);
+const chartEl = document.getElementById('chart');
+const plotEl = document.getElementById('plot');
+const tipEl = document.getElementById('tip');
+const eventKeyEl = document.getElementById('eventKey');
+const hintEl = document.getElementById('hint');
+const touch = window.matchMedia('(hover: none)').matches;
+hintEl.textContent = touch ? 'Tap a numbered marker for details' : 'Hover over a numbered marker for details';
+
+let svg, pinned = null;
+const hot = { event: null, country: null };
+
+// ── KEYS ────────────────────────────────────────────────
+const keyEl = document.getElementById('key');
+COUNTRIES.forEach(c => {
+  const b = document.createElement('button');
+  b.innerHTML = `<i style="background:${c.colour}"></i>${c.name}`;
+  b.addEventListener('mouseenter', () => setHighlight({ country: c.id }));
+  b.addEventListener('mouseleave', () => setHighlight({}));
+  b.addEventListener('focus', () => setHighlight({ country: c.id }));
+  b.addEventListener('blur', () => setHighlight({}));
+  keyEl.appendChild(b);
+});
+EVENTS.forEach(ev => {
+  const b = document.createElement('button');
+  b.innerHTML = `<b>${ev.n}</b>${ev.label}`;
+  b.addEventListener('click', e => { e.stopPropagation(); togglePin(ev); });
+  eventKeyEl.appendChild(b);
+});
+
+// ── HIGHLIGHT & TOOLTIP ─────────────────────────────────
+function setHighlight({ event = null, country = null }) {
+  hot.event = event; hot.country = country;
+  if (!svg) return;
+  const active = event ? event.countries : country ? [country] : null;
+  svg.classList.toggle('dimmed', !!active);
+  svg.querySelectorAll('.series path').forEach(p => p.classList.toggle('hot', !!active && active.includes(p.dataset.id)));
+  svg.querySelectorAll('[data-ev]').forEach(n => n.classList.toggle('hot', !!event && +n.dataset.ev === event.n));
+}
+
+function showTip(html, cls, anchorX, anchorY) {
+  tipEl.className = `tip on ${cls}`;
+  tipEl.innerHTML = html;
+  const box = chartEl.getBoundingClientRect();
+  const pr = plotEl.getBoundingClientRect();
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  let left = pr.left - box.left + anchorX + 14;
+  if (left + w > box.width - 4) left = pr.left - box.left + anchorX - w - 14;
+  left = Math.max(4, left);
+  let top = pr.top - box.top + anchorY + 14;
+  if (top + h > box.height - 4) top = Math.max(4, box.height - h - 4);
+  tipEl.style.left = `${left}px`;
+  tipEl.style.top = `${top}px`;
+}
+const hideTip = () => { tipEl.className = 'tip'; };
+
+function eventHtml(ev) {
+  const names = ev.countries.map(id => COUNTRIES.find(c => c.id === id).name).join(', ');
+  return `<h2>${ev.n}. ${ev.title}</h2><div class="when">${ev.when} · ${names}</div><p>${ev.text}</p>`;
+}
+
+function openEvent(ev, x, y) {
+  setHighlight({ event: ev });
+  showTip(eventHtml(ev), 'event', x, y);
+}
+
+function closeEvent() {
+  pinned = null;
+  setHighlight({});
+  hideTip();
+}
+
+function openPinned(ev) {
+  pinned = ev;
+  const pos = svg.querySelector(`.marker[data-ev="${ev.n}"]`)?.__pos || { x: 0, y: 0 };
+  openEvent(ev, pos.x, pos.y);
+}
+
+function togglePin(ev) {
+  if (pinned === ev) return closeEvent();
+  openPinned(ev);
+}
+
+// ── RENDER ──────────────────────────────────────────────
+function render() {
+  const W = plotEl.clientWidth, H = plotEl.clientHeight;
+  if (!W || !H) return;
+  plotEl.innerHTML = '';
+  svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}` }, plotEl);
+
+  const lane = [12, 38];
+  const m = { top: 58, right: 30, bottom: 26, left: 2 };
+  const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
+  const t0 = isoDate(CHART.start), t1 = isoDate(CHART.end);
+  const x = d => m.left + (d - t0) / (t1 - t0) * iw;
+  const y = v => m.top + ih - v / CHART.yMax * ih;
+
+  // gridlines with labels on the right, Economist-style
+  const grid = el('g', { class: 'grid' }, svg);
+  for (let v = CHART.yStep; v <= CHART.yMax; v += CHART.yStep) {
+    el('line', { x1: m.left, x2: W, y1: y(v), y2: y(v) }, grid);
+    el('text', { x: W, y: y(v) - 4, 'text-anchor': 'end' }, grid).textContent = v;
+  }
+  el('text', { x: W, y: y(0) - 4, 'text-anchor': 'end' }, grid).textContent = '0';
+
+  // event bands and lines sit behind the data
+  const bg = el('g', {}, svg);
+  EVENTS.forEach(ev => {
+    const xs = x(isoDate(ev.start));
+    const xe = ev.end ? x(isoDate(ev.end)) : xs;
+    if (ev.lane === 0) {
+      el('rect', { class: 'period', 'data-ev': ev.n, x: xs, y: m.top, width: xe - xs, height: ih }, bg);
+    } else if (ev.end) {
+      el('rect', { class: 'band', 'data-ev': ev.n, x: xs, y: m.top, width: Math.max(2, xe - xs), height: ih }, bg);
+    } else {
+      el('line', { class: 'vline', 'data-ev': ev.n, x1: xs, x2: xs, y1: m.top, y2: m.top + ih }, bg);
+    }
+  });
+
+  const th = el('g', { class: 'threshold' }, svg);
+  if (CHART.threshold != null) {
+    el('line', { x1: m.left, x2: m.left + iw, y1: y(CHART.threshold), y2: y(CHART.threshold) }, th);
+  }
+
+  const series = el('g', { class: 'series' }, svg);
+  COUNTRIES.forEach(c => {
+    el('path', { d: linePath(DATA, c.id, x, y), stroke: c.colour, 'data-id': c.id }, series);
+  });
+
+  // label goes above the lines so it stays legible
+  if (CHART.threshold != null) {
+    el('text', { class: 'threshold', x: m.left + 2, y: y(CHART.threshold) - 5 }, svg).textContent = `${CHART.threshold}% threshold`;
+  }
+
+  el('line', { class: 'baseline', x1: m.left, x2: W, y1: y(0), y2: y(0) }, svg);
+
+  // years: ticks at 1 January, labels centred on each year
+  const xa = el('g', { class: 'xaxis' }, svg);
+  for (let yr = t0.getUTCFullYear(); yr <= t1.getUTCFullYear(); yr++) {
+    const a = new Date(Date.UTC(yr, 0, 1)), b = new Date(Date.UTC(yr + 1, 0, 1));
+    const xa0 = x(a), xb = Math.min(x(b), m.left + iw);
+    if (xa0 >= m.left - 1) el('line', { x1: xa0, x2: xa0, y1: y(0), y2: y(0) + 5 }, xa);
+    el('text', { x: (Math.max(xa0, m.left) + xb) / 2, y: y(0) + 19, 'text-anchor': 'middle' }, xa).textContent = yr;
+  }
+
+  // hover layer for data values
+  const hair = el('g', { class: 'hair', style: 'display:none' }, svg);
+  const hairLine = el('line', { y1: m.top, y2: m.top + ih }, hair);
+  const dots = COUNTRIES.map(c => el('circle', { r: 4, fill: c.colour }, hair));
+  const overlay = el('rect', { x: m.left, y: m.top, width: iw, height: ih, fill: 'transparent' }, svg);
+  const nearest = px => {
+    const t = t0.getTime() + (px - m.left) / iw * (t1 - t0);
+    let best = DATA[0];
+    for (const r of DATA) if (Math.abs(r.date - t) < Math.abs(best.date - t)) best = r;
+    return best;
+  };
+  const onMove = e => {
+    if (pinned) return;
+    const r = svg.getBoundingClientRect();
+    const row = nearest(e.clientX - r.left);
+    const hx = x(row.date);
+    hair.style.display = '';
+    hairLine.setAttribute('x1', hx); hairLine.setAttribute('x2', hx);
+    COUNTRIES.forEach((c, i) => { dots[i].setAttribute('cx', hx); dots[i].setAttribute('cy', y(row[c.id])); });
+    const rows = [...COUNTRIES].sort((a, b) => row[b.id] - row[a.id])
+      .map(c => `<div class="row"><i style="background:${c.colour}"></i><span>${c.name}</span><b>${row[c.id].toFixed(1)}%</b></div>`).join('');
+    showTip(`<h2>${fmtDate(row.date)}</h2>${rows}`, 'data', hx, e.clientY - r.top);
+  };
+  overlay.addEventListener('pointermove', onMove);
+  overlay.addEventListener('pointerdown', onMove);
+  overlay.addEventListener('pointerleave', () => { if (!pinned) { hair.style.display = 'none'; hideTip(); } });
+
+  // markers drawn last so they stay on top
+  const markers = el('g', {}, svg);
+  const labels = [];
+  EVENTS.forEach(ev => {
+    const xs = x(isoDate(ev.start));
+    const xe = ev.end ? x(isoDate(ev.end)) : xs;
+    const cy = lane[ev.lane];
+    const cx = ev.lane === 0 ? xs : (xs + xe) / 2;
+
+    if (ev.lane === 0) {
+      el('line', { class: 'bracket', x1: xs, x2: xe, y1: cy, y2: cy }, markers);
+      el('line', { class: 'bracket', x1: xe, x2: xe, y1: cy - 4, y2: cy + 4 }, markers);
+    } else {
+      el('line', { class: 'leader', x1: cx, x2: cx, y1: cy + 8, y2: m.top }, markers);
+    }
+
+    const g = el('g', {
+      class: 'marker', 'data-ev': ev.n, tabindex: 0, role: 'button',
+      'aria-label': `${ev.n}. ${ev.title}, ${ev.when}`,
+    }, markers);
+    g.__pos = { x: cx, y: cy };
+    el('circle', { cx, cy, r: 8.5 }, g);
+    el('text', { class: 'num', x: cx, y: cy + 0.5 }, g).textContent = ev.n;
+    const lbl = el('text', { class: 'lbl', x: cx + 13, y: cy + 0.5 }, g);
+    lbl.textContent = ev.label;
+    const w = lbl.getComputedTextLength();
+    labels.push({ node: lbl, lane: ev.lane, x1: cx - 9, x2: cx + 13 + w });
+
+    g.addEventListener('mouseenter', () => { if (!pinned) openEvent(ev, cx, cy); });
+    g.addEventListener('mouseleave', () => { if (!pinned) closeEvent(); });
+    g.addEventListener('focus', () => openEvent(ev, cx, cy));
+    g.addEventListener('blur', () => { if (!pinned) closeEvent(); });
+    g.addEventListener('click', e => { e.stopPropagation(); togglePin(ev); });
+    g.addEventListener('keydown', e => { if (e.key === 'Escape') { closeEvent(); g.blur(); } });
+  });
+
+  // drop inline labels when they would collide; numbered key below takes over
+  const crowded = labels.some((a, i) => a.x2 > W ||
+    labels.some((b, j) => j > i && a.lane === b.lane && overlaps(a, b)));
+  labels.forEach(l => { l.node.style.display = crowded ? 'none' : ''; });
+  eventKeyEl.classList.toggle('on', crowded);
+
+  setHighlight(hot);
+  if (pinned) openPinned(pinned);
+}
+
+document.addEventListener('click', () => { if (pinned) closeEvent(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeEvent(); });
+
+let raf;
+new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); }).observe(plotEl);
+render();
+</script>
+</body>
+</html>
