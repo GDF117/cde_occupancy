@@ -51,8 +51,8 @@ footer { display: flex; justify-content: flex-end; gap: 12px; font-size: 11.5px;
 text.threshold { font-size: 11.5px; fill: var(--muted); paint-order: stroke; stroke: #fff; stroke-width: 4px; }
 .series path { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; transition: opacity .15s; }
 .dimmed .series path:not(.hot) { opacity: .15; }
-.band { fill: var(--band); transition: fill .15s; }
-.band.hot { fill: var(--band-hot); }
+.band { fill: var(--band-hot); opacity: 0; transition: opacity .15s; }
+.band.hot { opacity: 1; }
 .period { fill: rgba(117, 141, 153, .13); opacity: 0; transition: opacity .15s; }
 .period.hot { opacity: 1; }
 .vline { stroke: var(--grey); stroke-width: 1; stroke-dasharray: 2 3; }
@@ -526,7 +526,7 @@ const EVENTS = [
     n: 6, lane: 1, label: 'New bridge', start: '2025-12-01', end: '2025-12-31', countries: ['BRA', 'PRY'],
     title: 'Integration Bridge and customs open',
     when: 'December 2025',
-    text: 'The opening of the Integration Bridge and its Brazilian and Paraguayan customs facilities kept occupancy rising in Brazil and lifted it slightly in Paraguay.',
+    text: 'The opening of the Integration Bridge and its Brazilian and Paraguayan customs facilities in December 2025 coincided with a rise in occupancy on both sides: from 31% to 38% in Brazil and from 20% to 28% in Paraguay by 24th December.',
   },
 ];
 
