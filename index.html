@@ -55,13 +55,13 @@ text.threshold { font-size: 11.5px; fill: var(--muted); paint-order: stroke; str
 .band.hot { opacity: 1; }
 .period { fill: rgba(117, 141, 153, .13); opacity: 0; transition: opacity .15s; }
 .period.hot { opacity: 1; }
-.vline { stroke: var(--grey); stroke-width: 1; stroke-dasharray: 2 3; }
-.vline.hot { stroke: var(--ink); stroke-dasharray: none; }
+.vline { stroke: var(--ink); stroke-width: 1; opacity: 0; transition: opacity .15s; }
+.vline.hot { opacity: 1; }
 .leader { stroke: var(--grey); stroke-width: 1; }
 .bracket { stroke: var(--grey); stroke-width: 1.2; }
 .marker { cursor: pointer; outline: none; }
 .marker circle { fill: var(--ink); transition: fill .15s; }
-.marker text.num { fill: #fff; font-size: 10.5px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.marker text.num { fill: #fff; font-size: 12.5px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .marker text.lbl { font-size: 12px; fill: var(--ink); dominant-baseline: central; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
 .marker:hover circle, .marker:focus-visible circle, .marker.hot circle { fill: var(--tag); }
 .hair line { stroke: var(--ink); stroke-width: 1; }
@@ -490,7 +490,7 @@ const COUNTRIES = [
 ];
 const VALUE_FIELD = 'occupancy';   // stored as a 0–1 share, shown as %
 
-// lane 0 = long economic periods drawn as brackets; lane 1 = dated events drawn into the plot
+// lane 0 = long economic periods (top row); lane 1 = dated events (second row)
 const EVENTS = [
   {
     n: 1, lane: 1, label: 'Election protests', start: '2022-10-31', end: null, countries: ['BRA'],
@@ -535,6 +535,7 @@ const CHART = {
   yMax: 50, yStep: 10,
   threshold: 30,          // set to null to hide the reference line
   gapDays: 60,            // break the line where acquisitions are further apart than this
+  showBrackets: false,    // true draws the duration line for the long periods (events 2 and 4)
 };
 
 // ── FUNCTIONS ───────────────────────────────────────────
@@ -672,8 +673,9 @@ function render() {
   plotEl.innerHTML = '';
   svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}` }, plotEl);
 
-  const lane = [12, 38];
-  const m = { top: 58, right: 30, bottom: 26, left: 2 };
+  const R = 11;
+  const lane = [R + 2, 2 * R + 22];
+  const m = { top: lane[1] + R + 12, right: 30, bottom: 26, left: 2 };
   const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
   const t0 = isoDate(CHART.start), t1 = isoDate(CHART.end);
   const x = d => m.left + (d - t0) / (t1 - t0) * iw;
@@ -747,7 +749,7 @@ function render() {
     hairLine.setAttribute('x1', hx); hairLine.setAttribute('x2', hx);
     COUNTRIES.forEach((c, i) => { dots[i].setAttribute('cx', hx); dots[i].setAttribute('cy', y(row[c.id])); });
     const rows = COUNTRIES.filter(c => Number.isFinite(row[c.id])).sort((a, b) => row[b.id] - row[a.id])
-      .map(c => `<div class="row"><i style="background:${c.colour}"></i><span>${c.name}</span><b>${row[c.id].toFixed(1)}%</b></div>`).join('');
+      .map(c => `<div class="row"><i style="background:${c.colour}"></i><span>${c.name}</span><b>${Math.round(row[c.id])}%</b></div>`).join('');
     showTip(`<h2>${fmtDate(row.date)}</h2>${rows}`, 'data', hx, e.clientY - r.top);
   };
   overlay.addEventListener('pointermove', onMove);
@@ -763,24 +765,25 @@ function render() {
     const cy = lane[ev.lane];
     const cx = ev.lane === 0 ? xs : (xs + xe) / 2;
 
-    if (ev.lane === 0) {
+    if (ev.lane === 0 && CHART.showBrackets) {
       el('line', { class: 'bracket', x1: xs, x2: xe, y1: cy, y2: cy }, markers);
       el('line', { class: 'bracket', x1: xe, x2: xe, y1: cy - 4, y2: cy + 4 }, markers);
-    } else {
-      el('line', { class: 'leader', x1: cx, x2: cx, y1: cy + 8, y2: m.top }, markers);
     }
+    el('line', { class: 'leader', x1: cx, x2: cx, y1: cy + R, y2: m.top }, markers);
+    // a lane-0 leader crosses lane 1, so lane-1 labels must not cover it
+    if (ev.lane === 0) labels.push({ node: null, lane: 1, x1: cx - 1, x2: cx + 1 });
 
     const g = el('g', {
       class: 'marker', 'data-ev': ev.n, tabindex: 0, role: 'button',
       'aria-label': `${ev.n}. ${ev.title}, ${ev.when}`,
     }, markers);
     g.__pos = { x: cx, y: cy };
-    el('circle', { cx, cy, r: 8.5 }, g);
+    el('circle', { cx, cy, r: R }, g);
     el('text', { class: 'num', x: cx, y: cy + 0.5 }, g).textContent = ev.n;
-    const lbl = el('text', { class: 'lbl', x: cx + 13, y: cy + 0.5 }, g);
+    const lbl = el('text', { class: 'lbl', x: cx + R + 5, y: cy + 0.5 }, g);
     lbl.textContent = ev.label;
     const w = lbl.getComputedTextLength();
-    labels.push({ node: lbl, lane: ev.lane, x1: cx - 9, x2: cx + 13 + w });
+    labels.push({ node: lbl, lane: ev.lane, x1: cx - R, x2: cx + R + 5 + w });
 
     g.addEventListener('mouseenter', () => { if (!pinned) openEvent(ev, cx, cy); });
     g.addEventListener('mouseleave', () => { if (!pinned) closeEvent(); });
@@ -793,7 +796,7 @@ function render() {
   // drop inline labels when they would collide; numbered key below takes over
   const crowded = labels.some((a, i) => a.x2 > W ||
     labels.some((b, j) => j > i && a.lane === b.lane && overlaps(a, b)));
-  labels.forEach(l => { l.node.style.display = crowded ? 'none' : ''; });
+  labels.forEach(l => { if (l.node) l.node.style.display = crowded ? 'none' : ''; });
   eventKeyEl.classList.toggle('on', crowded);
 
   setHighlight(hot);
