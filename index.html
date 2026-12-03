@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Events, not trends, drive the peaks</title>
+<title>Brazil’s occupancy is climbing, and events drive the peaks</title>
 <style>
 /* ── BASE ─────────────────────────────────────────────── */
 :root {
@@ -11,46 +11,56 @@
   --muted: #5F6B73;
   --grey: #758D99;
   --grid: #D9DEE2;
-  --band: #E6EBEE;
   --band-hot: #CBD5DB;
-  --tag: #E3120B;
+  --accent: #E3120B;
+  --frame: #DCE2E6;
   --font: "Helvetica Neue", Helvetica, Arial, "Segoe UI", Roboto, sans-serif;
 }
+/* type grows with the viewport so the chart stays legible on large screens */
+html { font-size: clamp(13px, 0.42vw + 9.6px, 20px); }
 html, body { margin: 0; height: 100%; background: #fff; }
-body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+body {
+  font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased;
+  box-sizing: border-box; padding: clamp(10px, 3vh, 40px) clamp(8px, 2vw, 40px);
+}
 
 /* ── LAYOUT ───────────────────────────────────────────── */
 .chart {
-  box-sizing: border-box; position: relative;
-  max-width: 1040px; height: 100%; max-height: 760px; margin: 0 auto;
-  padding: 0 16px 10px; display: flex; flex-direction: column;
+  box-sizing: border-box; position: relative; width: 100%; height: 100%; margin: 0 auto;
+  border: 1px solid var(--frame); border-radius: 6px; background: #fff;
+  padding: clamp(14px, 2.2vw, 40px) clamp(14px, 2.4vw, 44px) clamp(10px, 1.4vw, 26px);
+  display: flex; flex-direction: column;
 }
-h1 { font-size: 21px; line-height: 1.2; font-weight: 700; margin: 4px 0 4px; letter-spacing: -0.01em; }
-.sub { font-size: 15px; line-height: 1.35; margin: 0 0 8px; color: var(--ink); }
-.key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; margin-bottom: 2px; }
+h1 { font-size: 1.5rem; line-height: 1.2; font-weight: 700; margin: 0 0 .25rem; letter-spacing: -0.01em; }
+.sub { font-size: 1.07rem; line-height: 1.35; margin: 0 0 .6rem; }
+.key { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.3rem; font-size: .93rem; margin-bottom: .15rem; }
 .key button {
-  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: .4rem;
   padding: 2px 0; border-bottom: 1px solid transparent;
 }
 .key button:focus-visible { border-bottom-color: var(--ink); }
-.key i { width: 16px; height: 3px; display: inline-block; }
+.key .swatch { width: 1.3rem; height: .8rem; display: inline-block; }
+.key .types { display: inline-flex; align-items: center; gap: 1rem; color: var(--muted); font-size: .86rem; margin-left: auto; }
+.key .types span { display: inline-flex; align-items: center; gap: .35rem; }
 .plot { flex: 1 1 auto; min-height: 280px; position: relative; }
 .plot svg { display: block; position: absolute; inset: 0; overflow: visible; }
-footer { display: flex; justify-content: flex-end; gap: 12px; font-size: 11.5px; color: var(--muted); padding-top: 6px; }
-.event-key { font-size: 12px; color: var(--ink); line-height: 1.5; margin-top: 4px; display: none; }
+footer { display: flex; justify-content: flex-end; font-size: .82rem; font-style: italic; color: var(--muted); padding-top: .4rem; }
+.event-key { font-size: .86rem; line-height: 1.6; margin-top: .3rem; display: none; }
 .event-key.on { display: block; }
-.event-key button { all: unset; cursor: pointer; margin-right: 10px; white-space: nowrap; }
-.event-key b { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 10px; margin-right: 3px; }
+.event-key button { all: unset; cursor: pointer; margin-right: .7rem; white-space: nowrap; }
+.event-key b { display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--ink); color: #fff; font-size: .72rem; margin-right: .2rem; }
 
 /* ── SVG ELEMENTS ─────────────────────────────────────── */
 .grid line { stroke: var(--grid); stroke-width: 1; }
-.grid text, .xaxis text { font-size: 12px; fill: var(--ink); }
+.grid text, .xaxis text { font-size: .86rem; fill: var(--ink); }
 .baseline { stroke: var(--ink); stroke-width: 1.2; }
 .xaxis line { stroke: var(--ink); stroke-width: 1; }
 .threshold line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
-text.threshold { font-size: 11.5px; fill: var(--muted); paint-order: stroke; stroke: #fff; stroke-width: 4px; }
-.series path { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; transition: opacity .15s; }
-.dimmed .series path:not(.hot) { opacity: .15; }
+text.threshold { font-size: .82rem; fill: var(--muted); paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.series g[data-id] { transition: opacity .15s; }
+.series circle { opacity: .4; }
+.series path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.dimmed .series g[data-id]:not(.hot) { opacity: .12; }
 .band { fill: var(--band-hot); opacity: 0; transition: opacity .15s; }
 .band.hot { opacity: 1; }
 .period { fill: rgba(117, 141, 153, .13); opacity: 0; transition: opacity .15s; }
@@ -61,48 +71,49 @@ text.threshold { font-size: 11.5px; fill: var(--muted); paint-order: stroke; str
 .bracket { stroke: var(--grey); stroke-width: 1.2; }
 .marker { cursor: pointer; outline: none; }
 .marker circle { fill: var(--ink); transition: fill .15s; }
-.marker text.num { fill: #fff; font-size: 12.5px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.marker text.lbl { font-size: 12px; fill: var(--ink); dominant-baseline: central; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
-.marker:hover circle, .marker:focus-visible circle, .marker.hot circle { fill: var(--tag); }
+.marker text.num { fill: #fff; font-size: .9rem; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.marker text.lbl { font-size: .86rem; fill: var(--ink); dominant-baseline: central; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.marker:hover circle, .marker:focus-visible circle, .marker.hot circle { fill: var(--accent); }
 .hair line { stroke: var(--ink); stroke-width: 1; }
-.hair circle { stroke: #fff; stroke-width: 1.5; }
+.hair .on-line { stroke: #fff; stroke-width: 1.5; }
+.hair .on-point { fill: #fff; stroke-width: 2; }
 
 /* ── TOOLTIP ──────────────────────────────────────────── */
 .tip {
   position: absolute; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .12s;
-  max-width: 290px; background: #fff; border: 1px solid #C4CDD2; border-top: 3px solid var(--tag);
-  box-shadow: 0 3px 12px rgba(0, 0, 0, .12); padding: 9px 11px 10px; font-size: 13px; line-height: 1.4;
+  max-width: 21rem; background: #fff; border: 1px solid #C4CDD2; border-top: 3px solid var(--accent);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .12); padding: .65rem .8rem .7rem; font-size: .93rem; line-height: 1.4;
 }
 .tip.on { opacity: 1; }
-.tip h2 { font-size: 13.5px; margin: 0 0 2px; line-height: 1.3; }
-.tip .when { color: var(--muted); font-size: 12px; margin-bottom: 5px; }
+.tip h2 { font-size: .97rem; margin: 0 0 2px; line-height: 1.3; }
+.tip .when { color: var(--muted); font-size: .86rem; margin-bottom: .35rem; }
 .tip p { margin: 0; }
-.tip .row { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
-.tip .row i { width: 10px; height: 3px; }
-.tip .row span { flex: 1; }
-.tip .row b { font-variant-numeric: tabular-nums; }
-.tip.data { border-top-color: var(--ink); min-width: 150px; }
-.tip.data h2 { margin-bottom: 4px; }
+.tip.data { border-top-color: var(--ink); }
+.tip table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tip th { font-weight: 400; color: var(--muted); font-size: .8rem; text-align: right; padding: 0 0 2px .9rem; }
+.tip td { padding: 1px 0; white-space: nowrap; }
+.tip td.v { text-align: right; padding-left: .9rem; }
+.tip td.v.t { font-weight: 700; }
+.tip td i { display: inline-block; width: .7rem; height: 3px; margin-right: .45rem; vertical-align: middle; }
 
-@media (max-width: 520px) {
-  h1 { font-size: 18px; }
-  .sub { font-size: 13.5px; }
-  .chart { padding: 0 10px 8px; }
+@media (max-width: 560px) {
+  h1 { font-size: 1.3rem; }
+  .key .types { margin-left: 0; }
 }
 </style>
 </head>
 <body>
 <div class="chart" id="chart">
-  <h1>Events, not trends, drive the peaks</h1>
-  <p class="sub">BCP Ciudad del Este, average occupancy by country, %</p>
+  <h1>Brazil’s occupancy is climbing, and events drive the peaks</h1>
+  <p class="sub">BCP Ciudad del Este, occupancy by country, %</p>
   <div class="key" id="key"></div>
-  <div class="plot" id="plot" role="img" aria-label="Line chart of average occupancy at the Ciudad del Este border crossing for Argentina, Brazil and Paraguay, January 2022 to May 2026, with six annotated events."></div>
+  <div class="plot" id="plot" role="img" aria-label="Chart of occupancy at the Ciudad del Este border crossing for Argentina, Brazil and Paraguay, January 2022 to May 2026: single acquisitions as points and the 90-day rolling average as lines, with six annotated events."></div>
   <div class="event-key" id="eventKey"></div>
   <footer><span id="hint">Hover over a numbered marker for details</span></footer>
   <div class="tip" id="tip" role="tooltip"></div>
 </div>
 
-<script type="text/csv" id="data">
+<script type="text/csv" id="daily">
 country,date,occupancy,area_observed,n_polygons,congested
 ARG,2022-01-08,0.13682678311499272,687.0,10,False
 ARG,2022-01-20,0.19213973799126632,687.0,10,False
@@ -481,14 +492,395 @@ PRY,2026-05-29,0.2014118078474514,10908.0,295,False
 PRY,2026-05-30,0.3414924825815915,10908.0,295,True
 </script>
 
+<script type="text/csv" id="rolling">
+country,date,occupancy_rolling,n_scenes_in_window
+ARG,2022-01-08,,1
+ARG,2022-01-20,,2
+ARG,2022-02-01,0.19116933527413874,3
+ARG,2022-02-13,0.18777292576419213,4
+ARG,2022-02-25,0.1947598253275109,5
+ARG,2022-07-31,,1
+ARG,2022-08-12,,2
+ARG,2022-08-24,0.22755943716642402,3
+ARG,2022-09-05,0.20524017467248906,4
+ARG,2022-09-17,0.2014556040756914,5
+ARG,2022-09-29,0.21882581271227555,6
+ARG,2022-10-11,0.24308588064046574,7
+ARG,2022-10-23,0.23817321688500726,8
+ARG,2022-11-04,0.22671033478893737,8
+ARG,2022-11-16,0.20524017467248906,8
+ARG,2022-11-28,0.21015283842794757,8
+ARG,2022-12-10,0.21597525473071322,8
+ARG,2022-12-22,0.22307132459970885,8
+ARG,2023-01-03,0.2050582241630276,8
+ARG,2023-01-15,0.1821324599708879,8
+ARG,2023-01-27,0.17958515283842794,8
+ARG,2023-02-08,0.1794032023289665,8
+ARG,2023-02-20,0.19104803493449782,8
+ARG,2023-03-04,0.19814410480349343,8
+ARG,2023-03-16,0.19541484716157204,8
+ARG,2023-03-28,0.1819505094614265,8
+ARG,2023-04-09,0.17903930131004364,8
+ARG,2023-04-21,0.17594614264919942,8
+ARG,2023-05-03,0.185589519650655,8
+ARG,2023-05-15,0.19741630276564773,8
+ARG,2023-05-27,0.2081513828238719,8
+ARG,2023-06-08,0.20433042212518196,8
+ARG,2023-06-20,0.2172489082969432,8
+ARG,2023-07-02,0.22270742358078602,8
+ARG,2023-07-14,0.2347161572052402,8
+ARG,2023-07-26,0.24363173216885006,8
+ARG,2023-08-07,0.2589155749636099,8
+ARG,2023-08-19,0.262372634643377,8
+ARG,2023-08-31,0.262372634643377,8
+ARG,2023-09-12,0.26965065502183405,8
+ARG,2023-09-24,0.25927947598253276,8
+ARG,2023-10-06,0.26601164483260553,8
+ARG,2023-10-18,0.2625545851528384,8
+ARG,2023-10-30,0.25836972343522563,8
+ARG,2023-11-11,0.2439956331877729,8
+ARG,2023-11-23,0.2603711790393013,8
+ARG,2023-12-05,0.25927947598253276,8
+ARG,2023-12-17,0.24945414847161573,8
+ARG,2023-12-29,0.24745269286754004,8
+ARG,2024-01-10,0.24017467248908297,8
+ARG,2024-01-22,0.24417758369723436,8
+ARG,2024-02-03,0.23890101892285298,8
+ARG,2024-02-15,0.22889374090247452,8
+ARG,2024-02-27,0.21306404657933042,8
+ARG,2024-03-10,0.20378457059679767,8
+ARG,2024-03-22,0.20578602620087333,8
+ARG,2024-04-03,0.22106986899563316,8
+ARG,2024-04-15,0.2427219796215429,8
+ARG,2024-04-27,0.23198689956331875,8
+ARG,2024-05-09,0.25818777292576417,8
+ARG,2024-05-21,0.2567321688500728,8
+ARG,2024-06-02,0.24708879184861718,8
+ARG,2024-06-14,0.24636098981077145,8
+ARG,2024-06-26,0.2425400291120815,8
+ARG,2024-07-08,0.24217612809315864,8
+ARG,2024-07-20,0.2256186317321688,8
+ARG,2024-08-01,0.22580058224163027,8
+ARG,2024-08-13,0.1965065502183406,8
+ARG,2024-08-25,0.2177947598253275,8
+ARG,2024-09-06,0.212882096069869,8
+ARG,2024-09-30,0.21334996880848411,7
+ARG,2024-10-12,0.22811395300478268,7
+ARG,2024-10-24,0.2229153670201705,7
+ARG,2024-11-05,0.22728217924724475,7
+ARG,2024-11-17,0.2252027448533999,7
+ARG,2024-11-29,0.20773549594510293,7
+ARG,2024-12-11,0.2077354959451029,7
+ARG,2024-12-23,0.2137918486171761,8
+ARG,2025-01-04,0.2048762736535662,8
+ARG,2025-01-16,0.17831149927219794,8
+ARG,2025-01-28,0.17885735080058224,8
+ARG,2025-02-09,0.18377001455604075,8
+ARG,2025-02-21,0.1841339155749636,8
+ARG,2025-03-05,0.17485443959243085,8
+ARG,2025-03-17,0.18031295487627366,8
+ARG,2025-03-29,0.18395196506550215,8
+ARG,2025-04-10,0.1977802037845706,8
+ARG,2025-04-22,0.19414119359534207,8
+ARG,2025-05-04,0.19596069868995633,8
+ARG,2025-05-10,0.18777292576419213,8
+ARG,2025-05-16,0.1876111919780042,9
+ARG,2025-05-22,0.18647905547468863,9
+ARG,2025-05-28,0.1982532751091703,10
+ARG,2025-06-03,0.21310043668122267,10
+ARG,2025-06-15,0.22430858806404658,10
+ARG,2025-06-27,0.23013100436681225,10
+ARG,2025-07-09,0.22634643377001457,10
+ARG,2025-07-21,0.2298398835516739,10
+ARG,2025-08-02,0.22343522561863174,10
+ARG,2025-08-14,0.23176451560731037,9
+ARG,2025-09-19,0.21445900048520136,6
+ARG,2025-10-01,0.20426977195536145,6
+ARG,2025-10-13,0.2328966521106259,6
+ARG,2025-10-25,0.22464822901504122,6
+ARG,2025-11-06,0.2459970887918486,6
+ARG,2025-11-18,0.2537603105288695,6
+ARG,2025-11-30,0.23996672904969849,7
+ARG,2025-12-12,0.2368995633187773,8
+ARG,2025-12-24,0.23289665211062588,8
+ARG,2026-01-05,0.22270742358078602,8
+ARG,2026-01-17,0.2034206695778748,8
+ARG,2026-01-29,0.21142649199417757,8
+ARG,2026-02-10,0.210334788937409,8
+ARG,2026-02-22,0.20542212518195047,8
+ARG,2026-03-06,0.20014556040756912,8
+ARG,2026-03-18,0.19887190684133912,8
+ARG,2026-03-30,0.19450509461426488,8
+ARG,2026-04-11,0.18395196506550215,8
+ARG,2026-04-23,0.17230713245997087,8
+ARG,2026-04-24,0.16804140384926408,9
+ARG,2026-05-05,0.1693352741387676,9
+ARG,2026-05-17,0.16367459162218986,9
+ARG,2026-05-18,0.17059679767103347,10
+ARG,2026-05-29,0.173216885007278,10
+ARG,2026-05-30,0.17030567685589518,11
+BRA,2022-01-08,,1
+BRA,2022-01-20,,2
+BRA,2022-02-01,0.24872937680819454,3
+BRA,2022-02-13,0.24587536163890844,4
+BRA,2022-02-25,0.23806396121667056,5
+BRA,2022-07-31,,1
+BRA,2022-08-12,,2
+BRA,2022-08-24,0.26262152370526753,3
+BRA,2022-09-05,0.2647001329267339,4
+BRA,2022-09-17,0.2603330987567441,5
+BRA,2022-09-29,0.27601845335835484,6
+BRA,2022-10-11,0.29239413335120584,7
+BRA,2022-10-23,0.2883434983188678,8
+BRA,2022-11-04,0.29221401204159825,8
+BRA,2022-11-16,0.29582062710141527,8
+BRA,2022-11-28,0.29349440925795606,8
+BRA,2022-12-10,0.29480412854797095,8
+BRA,2022-12-22,0.29913402142466183,8
+BRA,2023-01-03,0.2953123778246931,8
+BRA,2023-01-15,0.2800258034248182,8
+BRA,2023-01-27,0.2774161388693408,8
+BRA,2023-02-08,0.2726659629368989,8
+BRA,2023-02-20,0.27110211900852293,8
+BRA,2023-03-04,0.27975213073735244,8
+BRA,2023-03-16,0.28679920243959656,8
+BRA,2023-03-28,0.2870826491516147,8
+BRA,2023-04-09,0.2819806083352881,8
+BRA,2023-04-21,0.2801137696457894,8
+BRA,2023-05-03,0.2932011885213856,8
+BRA,2023-05-15,0.2985475799515208,8
+BRA,2023-05-27,0.3006783173039331,8
+BRA,2023-06-08,0.28879310344827586,8
+BRA,2023-06-20,0.2848541715536789,8
+BRA,2023-07-02,0.28528422863398234,8
+BRA,2023-07-14,0.28605637657361793,8
+BRA,2023-07-26,0.2895359293142544,8
+BRA,2023-08-07,0.28285049652044725,8
+BRA,2023-08-19,0.2879134412385644,8
+BRA,2023-08-31,0.28621276096645554,8
+BRA,2023-09-12,0.28735632183908044,8
+BRA,2023-09-24,0.28411134568770036,8
+BRA,2023-10-06,0.2859488623035421,8
+BRA,2023-10-18,0.2836128704355306,8
+BRA,2023-10-30,0.2907674564078505,8
+BRA,2023-11-11,0.292653843146454,8
+BRA,2023-11-23,0.2999452654625069,8
+BRA,2023-12-05,0.30519391664711865,8
+BRA,2023-12-17,0.3067186644772852,8
+BRA,2023-12-29,0.3078426773008054,8
+BRA,2024-01-10,0.30398193760262726,8
+BRA,2024-01-22,0.312221440300258,8
+BRA,2024-02-03,0.3044901868793495,8
+BRA,2024-02-15,0.3082825084056611,8
+BRA,2024-02-27,0.30267221831261243,8
+BRA,2024-03-10,0.30251583391977477,8
+BRA,2024-03-22,0.3110290093048714,8
+BRA,2024-04-03,0.31170341699898346,8
+BRA,2024-04-15,0.32011885213855656,8
+BRA,2024-04-27,0.3161994682930644,8
+BRA,2024-05-09,0.32540659942137773,8
+BRA,2024-05-21,0.32491789819376027,8
+BRA,2024-06-02,0.3204120728751271,8
+BRA,2024-06-14,0.31653178512784425,8
+BRA,2024-06-26,0.31410782703886153,8
+BRA,2024-07-08,0.32024591445773715,8
+BRA,2024-07-20,0.31659042927515835,8
+BRA,2024-08-01,0.31747009148486977,8
+BRA,2024-08-13,0.30835092657752755,8
+BRA,2024-08-25,0.30472476346860583,8
+BRA,2024-09-06,0.3026917663617171,8
+BRA,2024-09-30,0.3035421064977716,7
+BRA,2024-10-12,0.3035309361839974,7
+BRA,2024-10-24,0.30128570311540054,7
+BRA,2024-11-05,0.30291656892642116,7
+BRA,2024-11-17,0.3064798990203635,7
+BRA,2024-11-29,0.3097081197010824,7
+BRA,2024-12-11,0.3154943422360734,7
+BRA,2024-12-23,0.31781218234420205,8
+BRA,2025-01-04,0.3169325201344905,8
+BRA,2025-01-16,0.3097779341621706,8
+BRA,2025-01-28,0.3080772538900618,8
+BRA,2025-02-09,0.3057021659238408,8
+BRA,2025-02-21,0.30253538196887947,8
+BRA,2025-03-05,0.29915356947376653,8
+BRA,2025-03-17,0.29670028931112674,8
+BRA,2025-03-29,0.3017925561029009,8
+BRA,2025-04-10,0.3044804128547971,8
+BRA,2025-04-22,0.3074321682696067,8
+BRA,2025-05-04,0.30679685667370393,8
+BRA,2025-05-10,0.30716826960669324,8
+BRA,2025-05-16,0.30503644625155296,9
+BRA,2025-05-22,0.31195211162370445,9
+BRA,2025-05-28,0.318140589569161,10
+BRA,2025-06-03,0.3250136836343733,10
+BRA,2025-06-15,0.33137852842286336,10
+BRA,2025-06-27,0.3296817577605755,10
+BRA,2025-07-09,0.32753929157870043,10
+BRA,2025-07-21,0.32757056845726795,10
+BRA,2025-08-02,0.33005708030338576,10
+BRA,2025-08-14,0.3332898932242118,9
+BRA,2025-09-19,0.3097062579821201,6
+BRA,2025-10-01,0.31237782469309566,6
+BRA,2025-10-13,0.32761227096202467,6
+BRA,2025-10-25,0.32643938801574274,6
+BRA,2025-11-06,0.3249276722183126,6
+BRA,2025-11-18,0.3445669455521672,6
+BRA,2025-11-30,0.3401025434804464,7
+BRA,2025-12-12,0.33780006255375716,8
+BRA,2025-12-24,0.3475936351552115,8
+BRA,2026-01-05,0.3418074126202205,8
+BRA,2026-01-17,0.3321897724607084,8
+BRA,2026-01-29,0.33470169677066225,8
+BRA,2026-02-10,0.33718429900695907,8
+BRA,2026-02-22,0.3230217374306044,8
+BRA,2026-03-06,0.3224059738838064,8
+BRA,2026-03-18,0.3310168895144264,8
+BRA,2026-03-30,0.3253479552740636,8
+BRA,2026-04-11,0.32333450621627957,8
+BRA,2026-04-23,0.3264426460239268,8
+BRA,2026-04-24,0.3256965621497641,9
+BRA,2026-05-05,0.32968436416712277,9
+BRA,2026-05-17,0.3343324558431291,9
+BRA,2026-05-18,0.3324888576120103,10
+BRA,2026-05-29,0.33437328954570333,10
+BRA,2026-05-30,0.3475429879370766,11
+PRY,2022-01-08,,1
+PRY,2022-01-20,,2
+PRY,2022-02-01,0.1298129812981298,3
+PRY,2022-02-13,0.13675742574257424,4
+PRY,2022-02-25,0.133003300330033,5
+PRY,2022-07-31,,1
+PRY,2022-08-12,,2
+PRY,2022-08-24,0.20547610316587214,3
+PRY,2022-09-05,0.2109002566923359,4
+PRY,2022-09-17,0.2048954895489549,5
+PRY,2022-09-29,0.2169050238357169,6
+PRY,2022-10-11,0.23201843993923202,7
+PRY,2022-10-23,0.23621424642464245,8
+PRY,2022-11-04,0.23785295196186285,8
+PRY,2022-11-16,0.2430211771177118,8
+PRY,2022-11-28,0.2437889622295563,8
+PRY,2022-12-10,0.24510680234690138,8
+PRY,2022-12-22,0.2439608544187752,8
+PRY,2023-01-03,0.2334639713971397,8
+PRY,2023-01-15,0.2167560506050605,8
+PRY,2023-01-27,0.2052163549688302,8
+PRY,2023-02-08,0.20093050971763843,8
+PRY,2023-02-20,0.19500595892922623,8
+PRY,2023-03-04,0.19442152548588193,8
+PRY,2023-03-16,0.1894595709570957,8
+PRY,2023-03-28,0.18724789145581225,8
+PRY,2023-04-09,0.18890951595159516,8
+PRY,2023-04-21,0.18649156582324897,8
+PRY,2023-05-03,0.19452466079941327,8
+PRY,2023-05-15,0.19273698203153647,8
+PRY,2023-05-27,0.19312660432709938,8
+PRY,2023-06-08,0.18279015401540152,8
+PRY,2023-06-20,0.1791689585625229,8
+PRY,2023-07-02,0.181758800880088,8
+PRY,2023-07-14,0.17758755042170885,8
+PRY,2023-07-26,0.17824074074074076,8
+PRY,2023-08-07,0.17177759442610926,8
+PRY,2023-08-19,0.17710625229189586,8
+PRY,2023-08-31,0.17449349101576825,8
+PRY,2023-09-12,0.1786991199119912,8
+PRY,2023-09-24,0.1820911257792446,8
+PRY,2023-10-06,0.1845549138247158,8
+PRY,2023-10-18,0.18460075174184085,8
+PRY,2023-10-30,0.1936193619361936,8
+PRY,2023-11-11,0.1952351485148515,8
+PRY,2023-11-23,0.21064814814814814,8
+PRY,2023-12-05,0.22100751741840852,8
+PRY,2023-12-17,0.22179822148881556,8
+PRY,2023-12-29,0.2182114044737807,8
+PRY,2024-01-10,0.21580491382471578,8
+PRY,2024-01-22,0.22545379537953797,8
+PRY,2024-02-03,0.21591950861752843,8
+PRY,2024-02-15,0.21886459479281262,8
+PRY,2024-02-27,0.2063852218555189,8
+PRY,2024-03-10,0.20687797946461314,8
+PRY,2024-03-22,0.20684360102676935,8
+PRY,2024-04-03,0.20231710671067107,8
+PRY,2024-04-15,0.2076686835350202,8
+PRY,2024-04-27,0.19636963696369636,8
+PRY,2024-05-09,0.19713742207554089,8
+PRY,2024-05-21,0.1946621745507884,8
+PRY,2024-06-02,0.18887513751375137,8
+PRY,2024-06-14,0.1844976164283095,8
+PRY,2024-06-26,0.18414237257059038,8
+PRY,2024-07-08,0.19821461312797944,8
+PRY,2024-07-20,0.19316098276494315,8
+PRY,2024-08-01,0.1995668316831683,8
+PRY,2024-08-13,0.20048359002566923,8
+PRY,2024-08-25,0.1994293179317932,8
+PRY,2024-09-06,0.19876466813348,8
+PRY,2024-09-30,0.1990937188956991,7
+PRY,2024-10-12,0.19791502959819793,7
+PRY,2024-10-24,0.1969065954214469,7
+PRY,2024-11-05,0.1919299072764419,7
+PRY,2024-11-17,0.1942218031326942,7
+PRY,2024-11-29,0.20189638011420188,7
+PRY,2024-12-11,0.20507884121745507,7
+PRY,2024-12-23,0.2007242390905757,8
+PRY,2025-01-04,0.19396314631463146,8
+PRY,2025-01-16,0.18480702236890356,8
+PRY,2025-01-28,0.1839361019435277,8
+PRY,2025-02-09,0.1824807480748075,8
+PRY,2025-02-21,0.17463100476714338,8
+PRY,2025-03-05,0.16517693436010267,8
+PRY,2025-03-17,0.16631142280894756,8
+PRY,2025-03-29,0.1721901356802347,8
+PRY,2025-04-10,0.174000733406674,8
+PRY,2025-04-22,0.1739090575724239,8
+PRY,2025-05-04,0.177988632196553,8
+PRY,2025-05-10,0.17801155115511552,8
+PRY,2025-05-16,0.1759972293525649,9
+PRY,2025-05-22,0.17832987002403947,9
+PRY,2025-05-28,0.1870920425375871,10
+PRY,2025-06-03,0.19771727172717274,10
+PRY,2025-06-15,0.20252108544187752,10
+PRY,2025-06-27,0.20680234690135682,10
+PRY,2025-07-09,0.20541804180418044,10
+PRY,2025-07-21,0.20684818481848186,10
+PRY,2025-08-02,0.204006233956729,10
+PRY,2025-08-14,0.20737073707370735,9
+PRY,2025-09-19,0.1824196308519741,6
+PRY,2025-10-01,0.18170150348368172,6
+PRY,2025-10-13,0.1974544676689891,6
+PRY,2025-10-25,0.19831010878865662,6
+PRY,2025-11-06,0.2015646009045349,6
+PRY,2025-11-18,0.22384182862730717,6
+PRY,2025-11-30,0.22103043637697103,7
+PRY,2025-12-12,0.22614136413641361,8
+PRY,2025-12-24,0.2384603043637697,8
+PRY,2026-01-05,0.23425467546754675,8
+PRY,2026-01-17,0.22280665566556654,8
+PRY,2026-01-29,0.21948340667400074,8
+PRY,2026-02-10,0.21620599559955994,8
+PRY,2026-02-22,0.20396727172717272,8
+PRY,2026-03-06,0.20355473047304729,8
+PRY,2026-03-18,0.19640401540154018,8
+PRY,2026-03-30,0.18708745874587457,8
+PRY,2026-04-11,0.18111707004033736,8
+PRY,2026-04-23,0.188989732306564,8
+PRY,2026-04-24,0.1921016175691643,9
+PRY,2026-05-05,0.19910972578739353,9
+PRY,2026-05-17,0.20989691561748766,9
+PRY,2026-05-18,0.21300880088008803,10
+PRY,2026-05-29,0.2144572790612395,10
+PRY,2026-05-30,0.226005933926726,11
+</script>
+
 <script>
 // ── CONFIGURATION ───────────────────────────────────────
 const COUNTRIES = [
-  { id: 'ARG', name: 'Argentina', colour: '#5b9bd5' },
-  { id: 'BRA', name: 'Brazil',    colour: '#f28d0f' },
-  { id: 'PRY', name: 'Paraguay',  colour: '#004a93' },
+  { id: 'ARG', name: 'Argentina', colour: '#1E76B4' },
+  { id: 'BRA', name: 'Brazil',    colour: '#FF7F0E' },
+  { id: 'PRY', name: 'Paraguay',  colour: '#2B9F2B' },
 ];
-const VALUE_FIELD = 'occupancy';   // stored as a 0–1 share, shown as %
+const DAILY_FIELD = 'occupancy';             // 0–1 share per acquisition, drawn as points
+const TREND_FIELD = 'occupancy_rolling';     // 0–1 share, 90-day rolling average, drawn as lines
+const SCENES_FIELD = 'n_scenes_in_window';
 
 // lane 0 = long economic periods (top row); lane 1 = dated events (second row)
 const EVENTS = [
@@ -534,8 +926,11 @@ const CHART = {
   start: '2022-01-01', end: '2026-06-30',
   yMax: 50, yStep: 10,
   threshold: 30,          // set to null to hide the reference line
-  gapDays: 60,            // break the line where acquisitions are further apart than this
+  gapDays: 60,            // break the trend line where acquisitions are further apart than this
+  smooth: true,           // false draws the trend as straight segments between dates
   showBrackets: false,    // true draws the duration line for the long periods (events 2 and 4)
+  pointRadius: 2.8,
+  trendWidth: 2.4,
 };
 
 // ── FUNCTIONS ───────────────────────────────────────────
@@ -551,29 +946,67 @@ const el = (tag, attrs = {}, parent) => {
 };
 const isoDate = s => new Date(s + 'T00:00:00Z');
 const fmtDate = d => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+const pct = v => Number.isFinite(v) ? `${Math.round(v)}%` : '–';
 
-function parseData(text) {
-  // long format (country, date, value) pivoted to one row per date
+function parseLong(text, field) {
+  // long format (country, date, value) to { 'YYYY-MM-DD': { ARG: %, BRA: %, PRY: %, n } }
   const lines = text.trim().split(/\r?\n/);
   const header = lines[0].split(',').map(h => h.trim());
-  const iCountry = header.indexOf('country'), iDate = header.indexOf('date'), iValue = header.indexOf(VALUE_FIELD);
-  const byDate = new Map();
+  const iC = header.indexOf('country'), iD = header.indexOf('date'), iV = header.indexOf(field);
+  const iN = header.indexOf(SCENES_FIELD);
+  const out = {};
   for (const line of lines.slice(1)) {
     const cells = line.split(',');
-    const key = cells[iDate].trim();
-    if (!byDate.has(key)) byDate.set(key, { date: isoDate(key) });
-    byDate.get(key)[cells[iCountry].trim()] = parseFloat(cells[iValue]) * 100;
+    const key = cells[iD].trim();
+    out[key] ??= {};
+    out[key][cells[iC].trim()] = parseFloat(cells[iV]) * 100;
+    if (iN >= 0) out[key].n = parseInt(cells[iN], 10);
   }
-  return [...byDate.values()].filter(r => !isNaN(r.date)).sort((a, b) => a.date - b.date);
+  return out;
+}
+
+function mergeData(daily, trend) {
+  const keys = [...new Set([...Object.keys(daily), ...Object.keys(trend)])].sort();
+  return keys.map(k => ({ date: isoDate(k), d: daily[k] || {}, t: trend[k] || {}, n: trend[k]?.n }));
 }
 
 function linePath(rows, id, x, y) {
-  let d = '', prev = null;
+  // split at data gaps, then draw each run as a smooth curve
+  const runs = [];
+  let run = [], prev = null;
   for (const r of rows) {
-    if (isNaN(r[id])) { prev = null; continue; }
-    const cmd = prev && (r.date - prev.date) / DAY <= CHART.gapDays ? 'L' : 'M';
-    d += `${cmd}${x(r.date).toFixed(1)},${y(r[id]).toFixed(1)}`;
+    const v = r.t[id];
+    if (!Number.isFinite(v)) { prev = null; continue; }
+    if (!prev || (r.date - prev.date) / DAY > CHART.gapDays) runs.push(run = []);
+    run.push([x(r.date), y(v)]);
     prev = r;
+  }
+  return runs.map(CHART.smooth ? monotonePath : straightPath).join('');
+}
+
+function straightPath(pts) {
+  return pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join('');
+}
+
+function monotonePath(pts) {
+  // monotone cubic: smooth, but never overshoots above peaks or below dips
+  const n = pts.length;
+  if (n < 3) return straightPath(pts);
+  const slope = i => (pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]);
+  const t = new Array(n);
+  for (let i = 1; i < n - 1; i++) {
+    const s0 = slope(i - 1), s1 = slope(i);
+    const h0 = pts[i][0] - pts[i - 1][0], h1 = pts[i + 1][0] - pts[i][0];
+    const p = (s0 * h1 + s1 * h0) / (h0 + h1);
+    t[i] = (Math.sign(s0) + Math.sign(s1)) * Math.min(Math.abs(s0), Math.abs(s1), 0.5 * Math.abs(p)) || 0;
+  }
+  t[0] = (3 * slope(0) - t[1]) / 2;
+  t[n - 1] = (3 * slope(n - 2) - t[n - 2]) / 2;
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+    const dx = (x1 - x0) / 3;
+    d += `C${(x0 + dx).toFixed(1)},${(y0 + dx * t[i]).toFixed(1)} ${(x1 - dx).toFixed(1)},${(y1 - dx * t[i + 1]).toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
   }
   return d;
 }
@@ -583,7 +1016,10 @@ function overlaps(a, b) {
 }
 
 // ── STATE & DOM ─────────────────────────────────────────
-const DATA = parseData(document.getElementById('data').textContent);
+const DATA = mergeData(
+  parseLong(document.getElementById('daily').textContent, DAILY_FIELD),
+  parseLong(document.getElementById('rolling').textContent, TREND_FIELD),
+);
 const chartEl = document.getElementById('chart');
 const plotEl = document.getElementById('plot');
 const tipEl = document.getElementById('tip');
@@ -597,15 +1033,23 @@ const hot = { event: null, country: null };
 
 // ── KEYS ────────────────────────────────────────────────
 const keyEl = document.getElementById('key');
+const swatch = colour => `<svg class="swatch" viewBox="0 0 26 16" aria-hidden="true">
+  <line x1="1" y1="8" x2="25" y2="8" stroke="${colour}" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="7" cy="3.5" r="2.4" fill="${colour}" opacity=".45"/><circle cx="19" cy="12.5" r="2.4" fill="${colour}" opacity=".45"/></svg>`;
 COUNTRIES.forEach(c => {
   const b = document.createElement('button');
-  b.innerHTML = `<i style="background:${c.colour}"></i>${c.name}`;
+  b.innerHTML = `${swatch(c.colour)}${c.name}`;
   b.addEventListener('mouseenter', () => setHighlight({ country: c.id }));
   b.addEventListener('mouseleave', () => setHighlight({}));
   b.addEventListener('focus', () => setHighlight({ country: c.id }));
   b.addEventListener('blur', () => setHighlight({}));
   keyEl.appendChild(b);
 });
+const types = document.createElement('div');
+types.className = 'types';
+types.innerHTML = `<span><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="#5F6B73" opacity=".5"/></svg>Single acquisition</span>
+  <span><svg width="20" height="10" aria-hidden="true"><line x1="1" y1="5" x2="19" y2="5" stroke="#5F6B73" stroke-width="2.5" stroke-linecap="round"/></svg>90-day rolling average</span>`;
+keyEl.appendChild(types);
 EVENTS.forEach(ev => {
   const b = document.createElement('button');
   b.innerHTML = `<b>${ev.n}</b>${ev.label}`;
@@ -619,7 +1063,7 @@ function setHighlight({ event = null, country = null }) {
   if (!svg) return;
   const active = event ? event.countries : country ? [country] : null;
   svg.classList.toggle('dimmed', !!active);
-  svg.querySelectorAll('.series path').forEach(p => p.classList.toggle('hot', !!active && active.includes(p.dataset.id)));
+  svg.querySelectorAll('.series g[data-id]').forEach(g => g.classList.toggle('hot', !!active && active.includes(g.dataset.id)));
   svg.querySelectorAll('[data-ev]').forEach(n => n.classList.toggle('hot', !!event && +n.dataset.ev === event.n));
 }
 
@@ -642,6 +1086,15 @@ const hideTip = () => { tipEl.className = 'tip'; };
 function eventHtml(ev) {
   const names = ev.countries.map(id => COUNTRIES.find(c => c.id === id).name).join(', ');
   return `<h2>${ev.n}. ${ev.title}</h2><div class="when">${ev.when} · ${names}</div><p>${ev.text}</p>`;
+}
+
+function dataHtml(row) {
+  const order = [...COUNTRIES].sort((a, b) =>
+    (row.t[b.id] ?? row.d[b.id] ?? -1) - (row.t[a.id] ?? row.d[a.id] ?? -1));
+  const body = order.map(c => `<tr><td><i style="background:${c.colour}"></i>${c.name}</td>
+    <td class="v">${pct(row.d[c.id])}</td><td class="v t">${pct(row.t[c.id])}</td></tr>`).join('');
+  const note = Number.isFinite(row.n) ? `<div class="when">90-day average from ${row.n} scenes</div>` : '';
+  return `<h2>${fmtDate(row.date)}</h2>${note}<table><tr><th></th><th>Day</th><th>90-day</th></tr>${body}</table>`;
 }
 
 function openEvent(ev, x, y) {
@@ -673,9 +1126,11 @@ function render() {
   plotEl.innerHTML = '';
   svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}` }, plotEl);
 
-  const R = 11;
-  const lane = [R + 2, 2 * R + 22];
-  const m = { top: lane[1] + R + 12, right: 30, bottom: 26, left: 2 };
+  // geometry follows the root font size, which scales with the screen
+  const S = parseFloat(getComputedStyle(document.documentElement).fontSize) / 14;
+  const R = 11 * S;
+  const lane = [R + 2, 3 * R + 10 * S];
+  const m = { top: lane[1] + R + 12 * S, right: 30 * S, bottom: 28 * S, left: 2 };
   const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
   const t0 = isoDate(CHART.start), t1 = isoDate(CHART.end);
   const x = d => m.left + (d - t0) / (t1 - t0) * iw;
@@ -685,9 +1140,9 @@ function render() {
   const grid = el('g', { class: 'grid' }, svg);
   for (let v = CHART.yStep; v <= CHART.yMax; v += CHART.yStep) {
     el('line', { x1: m.left, x2: W, y1: y(v), y2: y(v) }, grid);
-    el('text', { x: W, y: y(v) - 4, 'text-anchor': 'end' }, grid).textContent = v;
+    el('text', { x: W, y: y(v) - 4 * S, 'text-anchor': 'end' }, grid).textContent = v;
   }
-  el('text', { x: W, y: y(0) - 4, 'text-anchor': 'end' }, grid).textContent = '0';
+  el('text', { x: W, y: y(0) - 4 * S, 'text-anchor': 'end' }, grid).textContent = '0';
 
   // event bands and lines sit behind the data
   const bg = el('g', {}, svg);
@@ -708,14 +1163,23 @@ function render() {
     el('line', { x1: m.left, x2: m.left + iw, y1: y(CHART.threshold), y2: y(CHART.threshold) }, th);
   }
 
+  // all points first, then all trend lines, so no country's line is hidden under another's points
   const series = el('g', { class: 'series' }, svg);
+  const pointLayer = el('g', {}, series), lineLayer = el('g', {}, series);
   COUNTRIES.forEach(c => {
-    el('path', { d: linePath(DATA, c.id, x, y), stroke: c.colour, 'data-id': c.id }, series);
+    const pts = el('g', { 'data-id': c.id }, pointLayer);
+    DATA.forEach(r => {
+      if (Number.isFinite(r.d[c.id])) el('circle', { cx: x(r.date), cy: y(r.d[c.id]), r: CHART.pointRadius * S, fill: c.colour }, pts);
+    });
+  });
+  COUNTRIES.forEach(c => {
+    const g = el('g', { 'data-id': c.id }, lineLayer);
+    el('path', { d: linePath(DATA, c.id, x, y), stroke: c.colour, 'stroke-width': CHART.trendWidth * S }, g);
   });
 
-  // label goes above the lines so it stays legible
+  // label goes above the data so it stays legible
   if (CHART.threshold != null) {
-    el('text', { class: 'threshold', x: m.left + 2, y: y(CHART.threshold) - 5 }, svg).textContent = `${CHART.threshold}% threshold`;
+    el('text', { class: 'threshold', x: m.left + 2, y: y(CHART.threshold) - 5 * S }, svg).textContent = `${CHART.threshold}% threshold`;
   }
 
   el('line', { class: 'baseline', x1: m.left, x2: W, y1: y(0), y2: y(0) }, svg);
@@ -725,20 +1189,25 @@ function render() {
   for (let yr = t0.getUTCFullYear(); yr <= t1.getUTCFullYear(); yr++) {
     const a = new Date(Date.UTC(yr, 0, 1)), b = new Date(Date.UTC(yr + 1, 0, 1));
     const xa0 = x(a), xb = Math.min(x(b), m.left + iw);
-    if (xa0 >= m.left - 1) el('line', { x1: xa0, x2: xa0, y1: y(0), y2: y(0) + 5 }, xa);
-    el('text', { x: (Math.max(xa0, m.left) + xb) / 2, y: y(0) + 19, 'text-anchor': 'middle' }, xa).textContent = yr;
+    if (xa0 >= m.left - 1) el('line', { x1: xa0, x2: xa0, y1: y(0), y2: y(0) + 5 * S }, xa);
+    el('text', { x: (Math.max(xa0, m.left) + xb) / 2, y: y(0) + 19 * S, 'text-anchor': 'middle' }, xa).textContent = yr;
   }
 
-  // hover layer for data values
+  // hover layer: ring on the single acquisition, dot on the trend line
   const hair = el('g', { class: 'hair', style: 'display:none' }, svg);
   const hairLine = el('line', { y1: m.top, y2: m.top + ih }, hair);
-  const dots = COUNTRIES.map(c => el('circle', { r: 4, fill: c.colour }, hair));
+  const rings = COUNTRIES.map(c => el('circle', { class: 'on-point', r: 4 * S, stroke: c.colour }, hair));
+  const dots = COUNTRIES.map(c => el('circle', { class: 'on-line', r: 4.5 * S, fill: c.colour }, hair));
   const overlay = el('rect', { x: m.left, y: m.top, width: iw, height: ih, fill: 'transparent' }, svg);
   const nearest = px => {
     const t = t0.getTime() + (px - m.left) / iw * (t1 - t0);
     let best = DATA[0];
     for (const r of DATA) if (Math.abs(r.date - t) < Math.abs(best.date - t)) best = r;
     return best;
+  };
+  const place = (node, cx, v) => {
+    node.style.display = Number.isFinite(v) ? '' : 'none';
+    if (Number.isFinite(v)) { node.setAttribute('cx', cx); node.setAttribute('cy', y(v)); }
   };
   const onMove = e => {
     if (pinned) return;
@@ -747,10 +1216,8 @@ function render() {
     const hx = x(row.date);
     hair.style.display = '';
     hairLine.setAttribute('x1', hx); hairLine.setAttribute('x2', hx);
-    COUNTRIES.forEach((c, i) => { dots[i].setAttribute('cx', hx); dots[i].setAttribute('cy', y(row[c.id])); });
-    const rows = COUNTRIES.filter(c => Number.isFinite(row[c.id])).sort((a, b) => row[b.id] - row[a.id])
-      .map(c => `<div class="row"><i style="background:${c.colour}"></i><span>${c.name}</span><b>${Math.round(row[c.id])}%</b></div>`).join('');
-    showTip(`<h2>${fmtDate(row.date)}</h2>${rows}`, 'data', hx, e.clientY - r.top);
+    COUNTRIES.forEach((c, i) => { place(rings[i], hx, row.d[c.id]); place(dots[i], hx, row.t[c.id]); });
+    showTip(dataHtml(row), 'data', hx, e.clientY - r.top);
   };
   overlay.addEventListener('pointermove', onMove);
   overlay.addEventListener('pointerdown', onMove);
@@ -769,7 +1236,9 @@ function render() {
       el('line', { class: 'bracket', x1: xs, x2: xe, y1: cy, y2: cy }, markers);
       el('line', { class: 'bracket', x1: xe, x2: xe, y1: cy - 4, y2: cy + 4 }, markers);
     }
-    el('line', { class: 'leader', x1: cx, x2: cx, y1: cy + R, y2: m.top }, markers);
+    // snap to the pixel grid so every 1 px leader renders equally crisp
+    const sx = Math.round(cx) + 0.5;
+    el('line', { class: 'leader', x1: sx, x2: sx, y1: cy + R, y2: m.top }, markers);
     // a lane-0 leader crosses lane 1, so lane-1 labels must not cover it
     if (ev.lane === 0) labels.push({ node: null, lane: 1, x1: cx - 1, x2: cx + 1 });
 
@@ -780,10 +1249,10 @@ function render() {
     g.__pos = { x: cx, y: cy };
     el('circle', { cx, cy, r: R }, g);
     el('text', { class: 'num', x: cx, y: cy + 0.5 }, g).textContent = ev.n;
-    const lbl = el('text', { class: 'lbl', x: cx + R + 5, y: cy + 0.5 }, g);
+    const lbl = el('text', { class: 'lbl', x: cx + R + 5 * S, y: cy + 0.5 }, g);
     lbl.textContent = ev.label;
     const w = lbl.getComputedTextLength();
-    labels.push({ node: lbl, lane: ev.lane, x1: cx - R, x2: cx + R + 5 + w });
+    labels.push({ node: lbl, lane: ev.lane, x1: cx - R, x2: cx + R + 5 * S + w });
 
     g.addEventListener('mouseenter', () => { if (!pinned) openEvent(ev, cx, cy); });
     g.addEventListener('mouseleave', () => { if (!pinned) closeEvent(); });
